@@ -1,0 +1,45 @@
+{
+  "name": "ui-automation-framework",
+  "version": "1.0.0",
+  "main": "index.js",
+  "scripts": {
+    "setup": "npm install && npx playwright install",
+    "test:dev": "cross-env ENV=dev npx playwright test",
+    "test:qa": "cross-env ENV=qa npx playwright test",
+    "test:uat": "cross-env ENV=uat npx playwright test",
+    "test:preprod": "cross-env ENV=preprod npx playwright test",
+    "test:dev:headed": "cross-env ENV=dev npx playwright test --headed",
+    "test:qa:headed": "cross-env ENV=qa npx playwright test --headed",
+    "test:uat:headed": "cross-env ENV=uat npx playwright test --headed",
+    "test:preprod:headed": "cross-env ENV=preprod npx playwright test --headed",
+    "test:tags": "node scripts/run-tags.js",
+    "report": "npx playwright show-report",
+    "report:ortoni:dev": "npx ortoni-report show-report --dir $(ls -dt ortoni-report-dev-* | head -1)",
+    "report:ortoni:qa": "npx ortoni-report show-report --dir $(ls -dt ortoni-report-qa-* | head -1)",
+    "report:ortoni:uat": "npx ortoni-report show-report --dir $(ls -dt ortoni-report-uat-* | head -1)",
+    "report:ortoni:preprod": "npx ortoni-report show-report --dir $(ls -dt ortoni-report-preprod-* | head -1)",
+    "check:secrets": "node scripts/check-secrets.js"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "description": "",
+  "devDependencies": {
+    "@playwright/test": "1.60.0",
+    "@types/js-yaml": "^4.0.9",
+    "@types/lodash": "^4.17.24",
+    "@types/node": "^25.9.3",
+    "cross-env": "^7.0.3",
+    "eslint": "^10.5.0",
+    "husky": "^9.1.7",
+    "lint-staged": "^16.4.0",
+    "prettier": "^3.8.4"
+  },
+  "dependencies": {
+    "exceljs": "^4.4.0",
+    "js-yaml": "^4.2.0",
+    "lodash": "^4.18.1",
+    "ortoni-report": "^4.10.0",
+    "winston": "^3.19.0"
+  }
+}

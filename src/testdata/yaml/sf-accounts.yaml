@@ -1,0 +1,14 @@
+# Account test data — keyed by exact Playwright test title (testInfo.title)
+# Replace accountId with a real Salesforce Account Id from your org, and
+# `expected` with the values that should appear on the Account record page.
+# Record Ids can be found in the URL when viewing an account:
+#   https://<org>.lightning.force.com/lightning/r/Account/<ID>/view
+
+TC_SF_Account_001 - Verify Account UI fields match expected data:
+  accountId: 001XXXXXXXXXXXXXXXXX
+  expected:
+    Name: Acme Corp
+    Phone: "+1 415 555 1234"
+    Website: https://acme.example.com
+    Industry: Technology
+    Type: Customer

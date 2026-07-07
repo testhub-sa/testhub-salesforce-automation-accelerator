@@ -1,0 +1,151 @@
+name: Playwright Tests
+
+# ─── Triggers ─────────────────────────────────────────────────────────────────
+on:
+  # Manual run from GitHub UI with environment choice (dev / qa / uat / preprod)
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: 'Target environment'
+        required: true
+        default: 'dev'
+        type: choice
+        options:
+          - dev
+          - qa
+          - uat
+          - preprod
+      tags:
+        description: 'Optional tag filter, e.g. "smoke" or "regression,login" (blank = run everything)'
+        required: false
+        default: ''
+
+  # Automatic run on push to main — always uses dev
+  push:
+    branches: [main, master]
+
+# ─── Permissions ──────────────────────────────────────────────────────────────
+permissions:
+  contents: read
+
+# ─── Job ──────────────────────────────────────────────────────────────────────
+jobs:
+  playwright:
+    name: Playwright — ${{ github.event.inputs.environment || 'dev' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+
+    # Pulls secrets from the matching GitHub Environment (dev / qa / uat / preprod).
+    # One-time setup: GitHub repo → Settings → Environments → create dev, qa, uat, preprod
+    # Then add the secrets listed in Step 5 of this file to each environment.
+    environment: ${{ github.event.inputs.environment || 'dev' }}
+
+    env:
+      ENV: ${{ github.event.inputs.environment || 'dev' }}
+      CI: 'true'
+
+    steps:
+      # ── 1. Checkout ───────────────────────────────────────────────────────────
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      # ── 2. Node.js setup ──────────────────────────────────────────────────────
+      - name: Set up Node.js 18
+        uses: actions/setup-node@v4
+        with:
+          node-version: '18'
+          cache: 'npm'
+
+      # ── 3. Install dependencies ───────────────────────────────────────────────
+      - name: Install npm dependencies
+        run: npm ci
+
+      # ── 4. Install only Chromium (SF tests use Chromium only) ─────────────────
+      - name: Install Playwright browsers
+        run: npx playwright install chromium --with-deps
+
+      # ── 5. Write .env file from GitHub Environment Secrets ────────────────────
+      # Secrets required in each GitHub Environment (dev / qa / uat / preprod):
+      #   BASE_URL          — Salesforce org URL
+      #   SF_LOGIN_URL      — optional, defaults to https://login.salesforce.com
+      #   ADMIN_USERNAME / ADMIN_PASSWORD       — admin persona
+      #   STANDARD_USERNAME / STANDARD_PASSWORD — standard persona
+      #   MANAGER_USERNAME / MANAGER_PASSWORD   — manager persona
+      #   READONLY_USERNAME / READONLY_PASSWORD — readonly persona
+      - name: Write .env.${{ env.ENV }} from secrets
+        env:
+          BASE_URL:          ${{ secrets.BASE_URL }}
+          SF_LOGIN_URL:      ${{ secrets.SF_LOGIN_URL }}
+          ADMIN_USERNAME:    ${{ secrets.ADMIN_USERNAME }}
+          ADMIN_PASSWORD:    ${{ secrets.ADMIN_PASSWORD }}
+          STANDARD_USERNAME: ${{ secrets.STANDARD_USERNAME }}
+          STANDARD_PASSWORD: ${{ secrets.STANDARD_PASSWORD }}
+          MANAGER_USERNAME:  ${{ secrets.MANAGER_USERNAME }}
+          MANAGER_PASSWORD:  ${{ secrets.MANAGER_PASSWORD }}
+          READONLY_USERNAME: ${{ secrets.READONLY_USERNAME }}
+          READONLY_PASSWORD: ${{ secrets.READONLY_PASSWORD }}
+        run: |
+          cat > .env.${{ env.ENV }} <<EOF
+          BASE_URL=${BASE_URL}
+          SF_LOGIN_URL=${SF_LOGIN_URL:-https://login.salesforce.com}
+          ADMIN_USERNAME=${ADMIN_USERNAME}
+          ADMIN_PASSWORD=${ADMIN_PASSWORD}
+          STANDARD_USERNAME=${STANDARD_USERNAME}
+          STANDARD_PASSWORD=${STANDARD_PASSWORD}
+          MANAGER_USERNAME=${MANAGER_USERNAME}
+          MANAGER_PASSWORD=${MANAGER_PASSWORD}
+          READONLY_USERNAME=${READONLY_USERNAME}
+          READONLY_PASSWORD=${READONLY_PASSWORD}
+          EOF
+
+      # ── 6. Create runtime directories ─────────────────────────────────────────
+      - name: Create runtime directories
+        run: mkdir -p screenshots logs
+
+      # ── 7. Run all tests ──────────────────────────────────────────────────────
+      # IMPORTANT — MFA note:
+      # sfFixtures' `_autoLogin` auto-fixture logs in via the UI at the start of
+      # every Salesforce test (no saved session / storageState is used).
+      # In CI this will FAIL if Salesforce prompts for MFA verification.
+      # Before running in CI, disable MFA for the test user:
+      #   Salesforce Setup → Users → [test user] → uncheck "MFA for UI Logins"
+      - name: Run Playwright tests
+        run: |
+          if [ -n "${{ github.event.inputs.tags }}" ]; then
+            node scripts/run-tags.js --env "$ENV" --include "${{ github.event.inputs.tags }}"
+          else
+            npx playwright test
+          fi
+
+      # ── 8. Upload artifacts (always, even on failure) ─────────────────────────
+      - name: Upload Playwright HTML report
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: playwright-report-${{ env.ENV }}-run${{ github.run_number }}
+          path: playwright-report/
+          retention-days: 30
+
+      - name: Upload Ortoni report
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ortoni-report-${{ env.ENV }}-run${{ github.run_number }}
+          path: ortoni-report-*/
+          retention-days: 30
+
+      - name: Upload failure screenshots
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screenshots-${{ env.ENV }}-run${{ github.run_number }}
+          path: screenshots/
+          retention-days: 30
+
+      - name: Upload Playwright traces
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: traces-${{ env.ENV }}-run${{ github.run_number }}
+          path: test-results/
+          retention-days: 15

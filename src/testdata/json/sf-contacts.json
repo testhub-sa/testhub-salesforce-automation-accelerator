@@ -1,0 +1,7 @@
+{
+  "TC_Data_JSON_001 - Sample contact record": {
+    "firstName": "Emily",
+    "lastName": "Stone",
+    "email": "emily.stone@example.com"
+  }
+}

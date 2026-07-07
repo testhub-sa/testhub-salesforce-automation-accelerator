@@ -1,0 +1,152 @@
+# Keys must exactly match the Playwright test title (test.info().title)
+#
+# Flat entry   — same user data across all environments
+# Env-keyed    — separate dev/qa/uat blocks when user details differ per org
+
+# ─── Generic tests (same across all envs) ────────────────────────────────────
+
+TC_Login_001 - Login with admin credentials:
+  id: user_001
+  firstName: John
+  lastName: Doe
+  email: john.doe@example.com
+  role: Admin,Educator
+  phone: "+1-555-0101"
+
+TC_Login_002 - Login with standard user credentials:
+  id: user_002
+  firstName: Jane
+  lastName: Smith
+  email: jane.smith@example.com
+  role: standard
+  phone: "+1-555-0102"
+
+TC_Login_003 - Login with manager credentials:
+  id: user_003
+  firstName: Robert
+  lastName: Johnson
+  email: robert.johnson@example.com
+  role: manager
+
+TC_Profile_001 - Update user profile details:
+  id: user_004
+  firstName: Alice
+  lastName: Williams
+  email: alice.williams@example.com
+  role: standard
+  phone: "+1-555-0104"
+
+TC_Profile_002 - View readonly user profile:
+  id: user_005
+  firstName: Charlie
+  lastName: Brown
+  email: charlie.brown@example.com
+  role: readonly
+
+# ─── Salesforce (env-keyed — user details differ per org) ────────────────────
+# Personas here match the roles in credentials.yaml. Each TC_SF_Login_* test
+# in login.spec.ts is parametrized over these roles — see PERSONA_LOGIN_TESTS.
+
+TC_SF_Login_001 - Login with valid admin credentials:
+  dev:
+    id: sf_user_001_dev
+    firstName: Sarah
+    lastName: Connor
+    email: sarah.connor@myorg.salesforce.com
+    role: admin
+  qa:
+    id: sf_user_001_qa
+    firstName: Sarah
+    lastName: Connor
+    email: sarah.connor@myorg-qa.salesforce.com
+    role: admin
+  uat:
+    id: sf_user_001_uat
+    firstName: Sarah
+    lastName: Connor
+    email: sarah.connor@myorg-uat.salesforce.com
+    role: admin
+  preprod:
+    id: sf_user_001_preprod
+    firstName: Sarah
+    lastName: Connor
+    email: sarah.connor@myorg-preprod.salesforce.com
+    role: admin
+
+TC_SF_Login_002 - Login with valid manager credentials:
+  dev:
+    id: sf_user_003_dev
+    firstName: Robert
+    lastName: Johnson
+    email: robert.johnson@myorg.salesforce.com
+    role: manager
+  qa:
+    id: sf_user_003_qa
+    firstName: Robert
+    lastName: Johnson
+    email: robert.johnson.qa@myorg.salesforce.com
+    role: manager
+  uat:
+    id: sf_user_003_uat
+    firstName: Robert
+    lastName: Johnson
+    email: robert.johnson.uat@myorg.salesforce.com
+    role: manager
+  preprod:
+    id: sf_user_003_preprod
+    firstName: Robert
+    lastName: Johnson
+    email: robert.johnson.preprod@myorg.salesforce.com
+    role: manager
+
+TC_SF_Login_003 - Login with standard user credentials:
+  dev:
+    id: sf_user_002_dev
+    firstName: James
+    lastName: Wilson
+    email: james.wilson@myorg.salesforce.com
+    role: standard
+  qa:
+    id: sf_user_002_qa
+    firstName: James
+    lastName: Wilson
+    email: james.wilson.qa@myorg.salesforce.com
+    role: standard
+  uat:
+    id: sf_user_002_uat
+    firstName: James
+    lastName: Wilson
+    email: james.wilson.uat@myorg.salesforce.com
+    role: standard
+  preprod:
+    id: sf_user_002_preprod
+    firstName: James
+    lastName: Wilson
+    email: james.wilson.preprod@myorg.salesforce.com
+    role: standard
+
+TC_SF_Login_004 - Login with valid readonly credentials:
+  dev:
+    id: sf_user_004_dev
+    firstName: Charlie
+    lastName: Brown
+    email: charlie.brown@myorg.salesforce.com
+    role: readonly
+  qa:
+    id: sf_user_004_qa
+    firstName: Charlie
+    lastName: Brown
+    email: charlie.brown.qa@myorg.salesforce.com
+    role: readonly
+  uat:
+    id: sf_user_004_uat
+    firstName: Charlie
+    lastName: Brown
+    email: charlie.brown.uat@myorg.salesforce.com
+    role: readonly
+  preprod:
+    id: sf_user_004_preprod
+    firstName: Charlie
+    lastName: Brown
+    email: charlie.brown.preprod@myorg.salesforce.com
+    role: readonly

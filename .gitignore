@@ -1,0 +1,42 @@
+# ── Dependencies ──────────────────────────────────────────────────────────────
+node_modules/
+
+# ── Environment files ─────────────────────────────────────────────────────────
+# Every per-environment file holds real credentials — ignore them all except
+# the checked-in template.
+.env.*
+!.env.example
+
+# ── Salesforce auth state (contains live session cookies) ─────────────────────
+.auth/
+
+# ── Playwright output ─────────────────────────────────────────────────────────
+test-results/
+playwright-report/
+blob-report/
+playwright/.cache/
+playwright/.auth/
+
+# ── Ortoni report output ──────────────────────────────────────────────────────
+ortoni-report-*/
+
+# ── Logs ──────────────────────────────────────────────────────────────────────
+logs/
+
+# ── Screenshots ───────────────────────────────────────────────────────────────
+screenshots/
+
+# ── TypeScript build ──────────────────────────────────────────────────────────
+*.tsbuildinfo
+dist/
+
+# ── OS ────────────────────────────────────────────────────────────────────────
+.DS_Store
+Thumbs.db
+
+# ── Office lock files ─────────────────────────────────────────────────────────
+~$*.xlsx
+
+# ── IDE ───────────────────────────────────────────────────────────────────────
+.vscode/settings.json
+.idea/
