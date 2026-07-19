@@ -1,5 +1,5 @@
 import { Page, test } from '@playwright/test';
-import { RecordPage } from './RecordPage';
+import { RecordPage } from './SFReusablePage';
 import { SfAccount } from '../../interfaces/salesforce.types';
 const ACCOUNT_FIELDS: (keyof SfAccount)[] = [
   'Name', 'Phone', 'Website', 'Industry', 'Type',

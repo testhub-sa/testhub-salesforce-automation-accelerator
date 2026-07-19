@@ -1,7 +1,7 @@
 import { test as base, expect } from '@playwright/test';
 import { LoginPage }      from '../pages/salesforce/LoginPage';
 import { HomePage }       from '../pages/salesforce/HomePage';
-import { RecordPage }     from '../pages/salesforce/RecordPage';
+import { RecordPage }     from '../pages/salesforce/SFReusablePage';
 import { AccountPage }    from '../pages/salesforce/AccountPage';
 import { ComparisonHelper } from '../helpers/ComparisonHelper';
 import { yamlReader }     from '../testdata/loaders/YamlReader';

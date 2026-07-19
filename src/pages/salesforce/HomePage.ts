@@ -1,6 +1,6 @@
 import { Page, test } from '@playwright/test';
 import { BasePage } from '../BasePage';
-import { RecordPageLocators } from './RecordPage';
+import { RecordPageLocators } from './SFReusablePage';
 import { createLogger } from '../../utils/Logger';
 
 /**
