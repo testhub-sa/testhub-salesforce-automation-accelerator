@@ -37,6 +37,11 @@ export class RecordPage extends BasePage {
     this.toast = new LightningToast(page);
   }
 
+
+  // Account create and Lead Create
+
+
+  
   // ─── State ───────────────────────────────────────────────────────────────────
 
   async waitForLoad(): Promise<void> {
