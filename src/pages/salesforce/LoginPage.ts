@@ -1,6 +1,5 @@
 import { Page, test } from '@playwright/test';
 import { BasePage } from '../BasePage';
-import { HomePageLocators } from './HomePage';
 import { createLogger } from '../../utils/Logger';
 
 /** Sandboxes typically need https://test.salesforce.com — set SF_LOGIN_URL to override. */
@@ -19,9 +18,19 @@ export const LoginPageLocators = {
   forgotPasswordLink: '#forgot_password',
 } as const;
 
+/**
+ * Post-login home-shell locators used only to confirm a successful login.
+ * Kept local to avoid depending on SFReusablePage (which itself delegates
+ * back to LoginPage for the login action).
+ */
+const POST_LOGIN_LOCATORS = {
+  appLauncherButton: 'button[title="App Launcher"]',
+  userNavLabel: '.userNavLabel',
+} as const;
+
 export class LoginPage extends BasePage {
   private readonly loc = LoginPageLocators;
-  private readonly homeLoc = HomePageLocators;
+  private readonly homeLoc = POST_LOGIN_LOCATORS;
 
   constructor(page: Page) {
     super(page, createLogger('SF:LoginPage'));

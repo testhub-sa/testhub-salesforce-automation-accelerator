@@ -1,0 +1,19 @@
+# Contact creation test data — keyed by exact Playwright test title (testInfo.title)
+# Every field under `contact:` is filled into the New Contact modal.
+# AccountId (optional) is looked up by name/id in the Account lookup field —
+# set it to a real Account Name or Id from your org to link the new Contact.
+
+TC_SF_Contact_001 - Create new contact with multiple fields:
+  contact:
+    FirstName: John
+    LastName: Doe
+    Email: john.doe@example.com
+    Phone: "+1 415 555 0100"
+    MobilePhone: "+1 415 555 0101"
+    Title: Software Engineer
+    Department: Engineering
+    MailingStreet: 1 Market St
+    MailingCity: San Francisco
+    MailingState: CA
+    MailingPostalCode: "94105"
+    MailingCountry: USA

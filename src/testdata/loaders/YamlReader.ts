@@ -102,11 +102,9 @@ class YamlReader implements IYamlReader {
       throw new Error(`YAML file is empty: ${absolutePath}`);
     }
 
-    const resolved = resolveEnvPlaceholders(parsed, absolutePath);
-
-    this.cache.set(absolutePath, resolved);
+    this.cache.set(absolutePath, parsed);
     this.logger.info(`Cached → ${absolutePath}`);
-    return resolved as T;
+    return parsed as T;
   }
 
   get<T>(key: string, filePath: string): T {
@@ -120,7 +118,7 @@ class YamlReader implements IYamlReader {
     }
 
     this.logger.debug(`Resolved key "${key}" from ${filePath}`);
-    return doc[key] as T;
+    return resolveEnvPlaceholders(doc[key], filePath) as T;
   }
 
   // ─── Typed helpers ────────────────────────────────────────────────────────────
@@ -137,7 +135,8 @@ class YamlReader implements IYamlReader {
       );
     }
 
-    const value = this.resolveEnvEntry(entry, env, testCaseName, 'users.yaml');
+    const resolvedEntry = this.resolveEnvEntry(entry, env, testCaseName, 'users.yaml');
+    const value = resolveEnvPlaceholders(resolvedEntry, USERS_FILE);
     assertUser(value, `${testCaseName}[${env}]`);
     return value;
   }
@@ -152,7 +151,9 @@ class YamlReader implements IYamlReader {
     this.logger.info(`getCredentialByRole → role: "${role}", env: "${env}"`);
     const doc = this.load<RoleCredentialsYaml>(CREDENTIALS_FILE);
 
-    const roleEntry = doc[role];
+    // Case-insensitive — role keys aren't consistently cased across data sources (Excel/YAML/test code).
+    const matchedKey = Object.keys(doc).find(key => key.toLowerCase() === role.toLowerCase());
+    const roleEntry = matchedKey ? doc[matchedKey] : undefined;
     if (!roleEntry) {
       const available = Object.keys(doc).join(', ');
       throw new Error(
@@ -168,8 +169,9 @@ class YamlReader implements IYamlReader {
       );
     }
 
-    assertRoleCredential(envEntry, role, env);
-    return envEntry;
+    const resolved = resolveEnvPlaceholders(envEntry, CREDENTIALS_FILE);
+    assertRoleCredential(resolved, role, env);
+    return resolved;
   }
 
   getEnvironment(envName: string): EnvironmentData {

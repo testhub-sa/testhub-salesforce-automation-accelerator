@@ -1,8 +1,8 @@
 import { test as base, expect } from '@playwright/test';
 import { LoginPage }      from '../pages/salesforce/LoginPage';
-import { HomePage }       from '../pages/salesforce/HomePage';
-import { RecordPage }     from '../pages/salesforce/SFReusablePage';
+import { SFReusablePage } from '../pages/salesforce/SFReusablePage';
 import { AccountPage }    from '../pages/salesforce/AccountPage';
+import { ContactPage }    from '../pages/salesforce/ContactPage';
 import { ComparisonHelper } from '../helpers/ComparisonHelper';
 import { yamlReader }     from '../testdata/loaders/YamlReader';
 
@@ -12,9 +12,9 @@ type SfFixtures = {
   sfPersona:   string;
   _autoLogin:  void;
   loginPage:   LoginPage;
-  homePage:    HomePage;
-  recordPage:  RecordPage;
+  recordPage:  SFReusablePage;
   accountPage: AccountPage;
+  contactPage: ContactPage;
   comparator:  ComparisonHelper;
 };
 
@@ -46,18 +46,16 @@ export const test = base.extend<SfFixtures>({
     await use(new LoginPage(page));
   },
 
-  homePage: async ({ page }, use) => {
-    const hp = new HomePage(page);
-    await hp.goto();
-    await use(hp);
-  },
-
   recordPage: async ({ page }, use) => {
-    await use(new RecordPage(page));
+    await use(new SFReusablePage(page));
   },
 
   accountPage: async ({ page }, use) => {
     await use(new AccountPage(page));
+  },
+
+  contactPage: async ({ page }, use) => {
+    await use(new ContactPage(page));
   },
 
   comparator: async ({}, use) => {

@@ -1,5 +1,5 @@
 import { Page, test } from '@playwright/test';
-import { RecordPage } from './SFReusablePage';
+import { SFReusablePage } from './SFReusablePage';
 import { SfAccount } from '../../interfaces/salesforce.types';
 const ACCOUNT_FIELDS: (keyof SfAccount)[] = [
   'Name', 'Phone', 'Website', 'Industry', 'Type',
@@ -7,7 +7,7 @@ const ACCOUNT_FIELDS: (keyof SfAccount)[] = [
   'BillingCity', 'BillingState', 'BillingCountry',
 ];
 
-export class AccountPage extends RecordPage {
+export class AccountPage extends SFReusablePage {
   constructor(page: Page) {
     super(page, 'SF:AccountPage');
   }

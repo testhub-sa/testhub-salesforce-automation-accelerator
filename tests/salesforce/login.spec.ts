@@ -24,6 +24,20 @@ const PERSONA_LOGIN_TESTS: { title: string; role: UserRole }[] = [
   { title: 'TC_SF_Login_004 - Login with valid readonly credentials', role: 'readonly' },
 ];
 
+/**
+ * credentials.yaml's top-level keys don't share UserRole's casing/naming
+ * (e.g. "Admin" not "admin", "Educator" not "standard") — they follow the
+ * same role vocabulary already used by users.yaml and the Excel test data.
+ * This maps the persona/tag value to the actual credentials.yaml key.
+ */
+const CREDENTIAL_ROLE_KEY: Record<UserRole, string> = {
+  admin: 'Admin',
+  manager: 'manager',
+  standard: 'Educator',
+  readonly: 'readonly',
+  invalid: 'invalid',
+};
+
 test.describe('Salesforce Login', { tag: [Tags.SMOKE, Tags.LOGIN] }, () => {
   let loginPage: LoginPage;
 
@@ -42,7 +56,7 @@ test.describe('Salesforce Login', { tag: [Tags.SMOKE, Tags.LOGIN] }, () => {
 
   for (const { title, role } of PERSONA_LOGIN_TESTS) {
     test(title, { tag: [Tags.persona(role)] }, async ({ }, testInfo) => {
-      const cred = yamlReader.getCredentialByRole(role);
+      const cred = yamlReader.getCredentialByRole(CREDENTIAL_ROLE_KEY[role]);
       const user = yamlReader.getUser(testInfo.title);
 
       await loginPage.login(cred.username, cred.password);

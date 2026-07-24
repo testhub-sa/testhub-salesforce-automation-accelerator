@@ -5,20 +5,6 @@ import { excelReader } from '../../src/testdata/loaders/ExcelReader';
 import { yamlReader } from '../../src/testdata/loaders/YamlReader';
 import { Tags } from '../../src/tags/tags';
 
-/**
- * Salesforce Login Tests — Excel data-source example
- *
- * Same login+verify flow as login.spec.ts, but the persona/user data comes
- * from src/testdata/excel/sf-contacts.xlsx instead of YAML. The row is looked
- * up by the exact test title (its "key" column — same test-title-as-lookup-key
- * convention used everywhere else in this framework), and its "Role" column
- * holds a comma-separated list of roles. The login+verify flow runs once per
- * role in that list, so a single Excel row can drive several persona passes.
- *
- * Credentials still come from credentials.yaml (yamlReader.getCredentialByRole) —
- * the Excel "Role" values must match the role keys there exactly (e.g. "Admin",
- * "Educator").
- */
 const EXCEL_FILE = path.resolve('src/testdata/excel/sf-contacts.xlsx');
 const TEST_TITLE = 'TC_Login_Excel_001 - Login with role-based credentials';
 

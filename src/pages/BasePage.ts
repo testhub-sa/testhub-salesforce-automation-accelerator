@@ -142,6 +142,46 @@ export abstract class BasePage implements IBasePage {
     this.logger.debug(`pressKey done → ${target}`);
   }
 
+  async doubleClick(locator: string | Locator, options?: ActionOptions): Promise<void> {
+    const { timeout = DEFAULT_TIMEOUT } = options ?? {};
+    const target = this.label(locator);
+    this.logger.info(`doubleClick → ${target}`);
+
+    const el = this.resolve(locator);
+    await el.waitFor({ state: 'visible', timeout });
+    await el.dblclick({ timeout });
+
+    this.logger.debug(`doubleClick done → ${target}`);
+  }
+
+  async rightClick(locator: string | Locator, options?: ActionOptions): Promise<void> {
+    const { timeout = DEFAULT_TIMEOUT } = options ?? {};
+    const target = this.label(locator);
+    this.logger.info(`rightClick → ${target}`);
+
+    const el = this.resolve(locator);
+    await el.waitFor({ state: 'visible', timeout });
+    await el.click({ button: 'right', timeout });
+
+    this.logger.debug(`rightClick done → ${target}`);
+  }
+
+  /**
+   * Selects an option from a native `<select>` element by index.
+   * See `selectDropdown` for selecting by value.
+   */
+  async selectDropdownByIndex(locator: string | Locator, index: number, options?: ActionOptions): Promise<void> {
+    const { timeout = DEFAULT_TIMEOUT } = options ?? {};
+    const target = this.label(locator);
+    this.logger.info(`selectDropdownByIndex → ${target} | index: ${index}`);
+
+    const el = this.resolve(locator);
+    await el.waitFor({ state: 'visible', timeout });
+    await el.selectOption({ index }, { timeout });
+
+    this.logger.debug(`selectDropdownByIndex done → ${target}`);
+  }
+
   async scrollIntoViewIfNeeded(locator: string | Locator, options?: WaitOptions): Promise<void> {
     const { timeout = DEFAULT_TIMEOUT } = options ?? {};
     const target = this.label(locator);
@@ -209,6 +249,24 @@ export abstract class BasePage implements IBasePage {
   /** Non-throwing, non-retrying enabled check — see `isVisible` for usage guidance. */
   async isEnabled(locator: string | Locator): Promise<boolean> {
     return this.resolve(locator).isEnabled();
+  }
+
+  /** Non-throwing, non-retrying checked check (radio/checkbox) — see `isVisible` for usage guidance. */
+  async isChecked(locator: string | Locator): Promise<boolean> {
+    return this.resolve(locator).isChecked();
+  }
+
+  /** Non-throwing, non-retrying editable check — see `isVisible` for usage guidance. */
+  async isEditable(locator: string | Locator): Promise<boolean> {
+    return this.resolve(locator).isEditable();
+  }
+
+  /** Returns the current input value of a text field, waiting for it to appear first. */
+  async getInputValue(locator: string | Locator, options?: WaitOptions): Promise<string> {
+    const { timeout = DEFAULT_TIMEOUT } = options ?? {};
+    const el = this.resolve(locator);
+    await el.waitFor({ state: 'visible', timeout });
+    return el.inputValue({ timeout });
   }
 
   // ─── Assertions ──────────────────────────────────────────────────────────────
