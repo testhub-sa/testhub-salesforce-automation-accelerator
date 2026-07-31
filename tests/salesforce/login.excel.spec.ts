@@ -42,6 +42,7 @@ test.describe('Salesforce Login (Excel data)', { tag: [Tags.SMOKE, Tags.LOGIN, T
         await loginPage.login(cred.username, cred.password);
         await loginPage.verifyLoginSuccess();
         await loginPage.verifyLoggedInUser(contact.firstName);
+
       });
     }
   });
