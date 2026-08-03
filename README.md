@@ -12,7 +12,7 @@ Automated UI testing for Salesforce (Lightning Experience).
 4. [Test Data Files](#4-test-data-files)
 5. [Demo Walkthrough — Login → Account → Contact](#5-demo-walkthrough--login--account--contact)
 6. [Writing a New Test — Step by Step](#6-writing-a-new-test--step-by-step)
-7. [Setup & Running Tests](#7-setup--running-tests)
+7. [Installation Guide](#7-installation-guide)
 8. [Common Issues](#8-common-issues)
 
 ---
@@ -367,27 +367,143 @@ suite, not just yours.
 
 ---
 
-## 7. Setup & Running Tests
+## 7. Installation Guide
 
-### First-time setup
+Follow this section top to bottom the first time you set up the framework on
+a new machine. Steps 7.1–7.5 are one-time setup; 7.6 you'll repeat any time a
+new environment or persona is added.
+
+### 7.1 Prerequisites
+
+| Requirement | Version | Check with | Get it from |
+|---|---|---|---|
+| [Node.js](https://nodejs.org/) | 18.x LTS or later (CI runs Node 18) | `node -v` | nodejs.org installer, or `nvm install 18` |
+| npm | bundled with Node.js | `npm -v` | comes with Node.js |
+| [Git](https://git-scm.com/) | any recent version | `git --version` | git-scm.com installer |
+
+Playwright itself and the browsers it drives (Chromium/Firefox/WebKit) are
+installed later in step 7.4 — nothing to install manually for those.
+
+### 7.2 Install Visual Studio Code
+
+1. Download the installer for your OS from **https://code.visualstudio.com/**.
+2. Run it:
+   - **Windows** — run the `.exe`, accept the defaults; make sure **"Add to PATH"** stays checked in the setup wizard so the `code` command works in a terminal.
+   - **macOS** — open the `.zip`, drag `Visual Studio Code.app` into **Applications**, then run **Shell Command: Install 'code' command in PATH** from VS Code's Command Palette (`Cmd+Shift+P`).
+   - **Linux** — install the `.deb`/`.rpm` package, or via your package manager (`sudo snap install code --classic`).
+3. Verify it's on your PATH:
+   ```bash
+   code --version
+   ```
+
+### 7.3 Install the recommended VS Code extensions
+
+Open VS Code's Extensions view (`Ctrl+Shift+X` / `Cmd+Shift+X`) and install:
+
+| Extension | Id | Why you need it |
+|---|---|---|
+| Playwright Test for VSCode | `ms-playwright.playwright` | Run/debug individual tests from the editor gutter, pick locators visually |
+| ESLint | `dbaeumer.vscode-eslint` | Surfaces lint errors inline (matches `npm run lint` / the pre-commit hook) |
+| Prettier - Code formatter | `esbenp.prettier-vscode` | Auto-formats on save, matching this repo's `prettier` config |
+| YAML | `redhat.vscode-yaml` | Syntax highlighting/validation for the YAML test data under `src/testdata/yaml/` |
+| Excel Viewer | `grapecity.gc-excelviewer` | Preview/edit `.xlsx` test data (`src/testdata/excel/`) without leaving VS Code |
+
+Or install all of them from a terminal in one go:
+
+```bash
+code --install-extension ms-playwright.playwright
+code --install-extension dbaeumer.vscode-eslint
+code --install-extension esbenp.prettier-vscode
+code --install-extension redhat.vscode-yaml
+code --install-extension grapecity.gc-excelviewer
+```
+
+### 7.4 Clone the repository
+
+```bash
+git clone https://github.com/testhub-sa/testhub-salesforce-automation-accelerator.git
+cd testhub-salesforce-automation-accelerator
+code .
+```
+
+### 7.5 Install dependencies
 
 ```bash
 npm run setup
 # = npm install && npx playwright install
+```
 
+This installs:
+- every package in `package.json` (`@playwright/test`, `exceljs`, `js-yaml`,
+  `winston`, `ortoni-report`, ESLint/Prettier, ...) via `npm install`
+- the Chromium, Firefox, and WebKit browser binaries Playwright drives, via
+  `npx playwright install`
+
+On a fresh Linux machine (including most CI runners) missing OS-level
+browser dependencies, also run:
+
+```bash
+npx playwright install-deps
+```
+
+### 7.6 Set up environment variables
+
+Tests never hardcode secrets — every credential and environment-specific URL
+is read from `process.env`, populated from a `.env.<env>` file at runtime
+(`playwright.config.ts` loads whichever one matches the active `ENV`).
+
+**1. Copy the template** for each environment you'll run against — at minimum `.env.dev`:
+
+```bash
 # Windows
 Copy-Item .env.example .env.dev
 # macOS/Linux
 cp .env.example .env.dev
+
+# repeat for .env.qa / .env.uat / .env.preprod as needed
 ```
 
-Fill in `.env.dev` (org URL + persona credentials), then verify:
+These `.env.*` files are gitignored (except the `.env.example` template) —
+never commit real credentials.
+
+**2. Fill in the values.** Every variable referenced by the framework:
+
+| Variable | Used for | Required? |
+|---|---|---|
+| `BASE_URL` | Target Salesforce org URL (e.g. `https://your-org.my.salesforce.com`) | Yes |
+| `SF_LOGIN_URL` | Login page URL — only needed for sandboxes (defaults to `https://login.salesforce.com`; sandboxes typically use `https://test.salesforce.com`) | No (has a default) |
+| `ADMIN_USERNAME` / `ADMIN_PASSWORD` | `Admin` persona credentials, referenced from `credentials.yaml` | Yes, if any test logs in as `Admin` |
+| `STANDARD_USERNAME` / `STANDARD_PASSWORD` | `Educator`/standard persona credentials | Yes, if any test logs in as that persona |
+| `MANAGER_USERNAME` / `MANAGER_PASSWORD` | `manager` persona credentials | Yes, if any test logs in as `manager` |
+| `READONLY_USERNAME` / `READONLY_PASSWORD` | `readonly` persona credentials | Yes, if any test logs in as `readonly` |
+
+Adding a new persona/role is a **data change, not a code change**: add its
+`${VAR}` placeholders to `src/testdata/yaml/credentials.yaml` and the matching
+real values to your `.env.<env>` file(s).
+
+**3. Select the active environment.** The `ENV` variable (`dev` / `qa` / `uat`
+/ `preprod`) picks which `.env.<ENV>` file gets loaded — you don't set this by
+hand day to day, the `npm run test:<env>*` scripts set it for you via
+`cross-env`. Set it manually only if you're calling `npx playwright test`
+directly:
+
+```bash
+# Windows PowerShell
+$env:ENV = "qa"; npx playwright test
+# macOS/Linux
+ENV=qa npx playwright test
+```
+
+### 7.7 Verify the installation
 
 ```bash
 npm run test:dev:headed -- --grep "TC_SF_Login_001"
 ```
 
-### Running tests
+A visible Chromium window should open, log into the `BASE_URL` org, and the
+test should pass. If it doesn't, check [Section 8 — Common Issues](#8-common-issues).
+
+### 7.8 Running tests
 
 ```bash
 npm run test:dev            # full suite, dev
@@ -404,7 +520,7 @@ npm run report               # open last HTML report
 npm run report:ortoni:dev    # open last Ortoni report for dev
 ```
 
-### Tag-based selection
+### 7.9 Tag-based selection
 
 ```bash
 npm run test:tags -- --env dev --include smoke
