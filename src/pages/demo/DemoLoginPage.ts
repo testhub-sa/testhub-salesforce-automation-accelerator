@@ -2,14 +2,6 @@ import { Page, test } from '@playwright/test';
 import { BasePage } from '../BasePage';
 import { createLogger } from '../../utils/Logger';
 
-/**
- * Public QA practice site — used here only to demo that BasePage /
- * ElementUtilActions work against any web app, not just Salesforce.
- * "tomsmith" / "SuperSecretPassword!" are the site's own published
- * demo credentials, not a real secret; still routed through env vars
- * (with these as fallback defaults) to follow the project's no-hardcoded-
- * credentials convention.
- */
 const DEMO_BASE_URL = process.env['DEMO_BASE_URL'] ?? 'https://the-internet.herokuapp.com';
 const DEMO_USERNAME = process.env['DEMO_USERNAME'] ?? 'tomsmith';
 const DEMO_PASSWORD = process.env['DEMO_PASSWORD'] ?? 'SuperSecretPassword!';
@@ -17,10 +9,10 @@ const DEMO_PASSWORD = process.env['DEMO_PASSWORD'] ?? 'SuperSecretPassword!';
 export const DemoLoginPageLocators = {
   usernameInput: '#username',
   passwordInput: '#password',
-  loginButton:   'button[type="submit"]',
-  flashMessage:  '#flash',
-  secureHeader:  'div.example h2',
-  logoutButton:  'a[href="/logout"]',
+  loginButton: 'button[type="submit"]',
+  flashMessage: '#flash',
+  secureHeader: 'div.example h2',
+  logoutButton: 'a[href="/logout"]',
 } as const;
 
 export class DemoLoginPage extends BasePage {

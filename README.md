@@ -369,46 +369,101 @@ suite, not just yours.
 
 ## 7. Installation Guide
 
-Follow this section top to bottom the first time you set up the framework on
-a new machine. Steps 7.1–7.5 are one-time setup; 7.6 you'll repeat any time a
-new environment or persona is added.
+**No prior automation experience needed.** Follow the steps below **in order,
+top to bottom**, on a brand-new machine. Each step has:
+- **what to do**,
+- **the exact command to run**, and
+- **how to confirm it worked** before moving to the next step.
 
-### 7.1 Prerequisites
+Don't skip the "confirm it worked" part — it's what tells you whether to move
+on or stop and fix something. Steps 7.1–7.8 are one-time setup; you'll only
+repeat 7.6 (environment variables) later if a new environment or user login
+is added.
 
-| Requirement | Version | Check with | Get it from |
-|---|---|---|---|
-| [Node.js](https://nodejs.org/) | 18.x LTS or later (CI runs Node 18) | `node -v` | nodejs.org installer, or `nvm install 18` |
-| npm | bundled with Node.js | `npm -v` | comes with Node.js |
-| [Git](https://git-scm.com/) | any recent version | `git --version` | git-scm.com installer |
+> All commands below are typed into a **terminal**. On Windows that's
+> **PowerShell** (search "PowerShell" in the Start menu, or later just use the
+> **Terminal** panel inside VS Code — see step 7.4). On macOS/Linux it's the
+> **Terminal** app. Type the command exactly as shown, press **Enter**, and
+> wait for it to finish before typing the next one.
 
-Playwright itself and the browsers it drives (Chromium/Firefox/WebKit) are
-installed later in step 7.4 — nothing to install manually for those.
+### Quick checklist
 
-### 7.2 Install Visual Studio Code
+| # | Step | Confirms as |
+|---|---|---|
+| 7.1 | Install Node.js | `node -v` prints a version |
+| 7.2 | Install Git | `git --version` prints a version |
+| 7.3 | Install VS Code | `code --version` prints a version |
+| 7.4 | Install VS Code extensions | 5 extensions show installed |
+| 7.5 | Clone the repository | project folder opens in VS Code |
+| 7.6 | Install project dependencies | `node_modules` folder + Playwright browsers exist |
+| 7.7 | Set up environment variables | `.env.dev` exists and is filled in |
+| 7.8 | Run one test to prove it all works | a browser opens and the test passes |
+
+---
+
+### 7.1 Install Node.js (and npm)
+
+Node.js is the engine the whole framework runs on. Installing it also
+installs **npm** (Node's package manager) automatically — you don't install
+npm separately.
+
+1. Go to **https://nodejs.org/** in your browser.
+2. Download the **LTS** version (the button labeled "LTS" — not "Current").
+   The framework needs Node **18 or later**.
+3. Run the installer you downloaded and click through it accepting the
+   defaults (keep "Add to PATH" checked if you're asked).
+4. **Restart your terminal** (close it and open a new one) so it picks up the
+   change.
+5. **Confirm it worked** — type each of these and press Enter:
+   ```bash
+   node -v
+   npm -v
+   ```
+   ✅ Each command should print a version number, e.g. `v18.19.0` and
+   `10.2.3`. If instead you see `command not found` / `not recognized`,
+   Node.js didn't install correctly — re-run the installer.
+
+### 7.2 Install Git
+
+Git is what lets you download ("clone") the project's code.
+
+1. Go to **https://git-scm.com/** and download the installer for your OS.
+2. Run it and accept the defaults (the default options are fine for
+   everything this framework needs).
+3. **Restart your terminal.**
+4. **Confirm it worked:**
+   ```bash
+   git --version
+   ```
+   ✅ Should print something like `git version 2.43.0`. If not, re-run the
+   installer.
+
+### 7.3 Install Visual Studio Code
+
+VS Code is the editor you'll use to open the project, run tests, and view
+test data.
 
 1. Download the installer for your OS from **https://code.visualstudio.com/**.
 2. Run it:
    - **Windows** — run the `.exe`, accept the defaults; make sure **"Add to PATH"** stays checked in the setup wizard so the `code` command works in a terminal.
-   - **macOS** — open the `.zip`, drag `Visual Studio Code.app` into **Applications**, then run **Shell Command: Install 'code' command in PATH** from VS Code's Command Palette (`Cmd+Shift+P`).
+   - **macOS** — open the `.zip`, drag `Visual Studio Code.app` into **Applications**, then open VS Code and run **Shell Command: Install 'code' command in PATH** from the Command Palette (`Cmd+Shift+P`).
    - **Linux** — install the `.deb`/`.rpm` package, or via your package manager (`sudo snap install code --classic`).
-3. Verify it's on your PATH:
+3. **Restart your terminal.**
+4. **Confirm it worked:**
    ```bash
    code --version
    ```
+   ✅ Should print a version number and a commit hash on the next lines. If
+   `code` isn't recognized, re-run the installer and make sure "Add to PATH"
+   was checked, or follow the macOS step above.
 
-### 7.3 Install the recommended VS Code extensions
+### 7.4 Install the recommended VS Code extensions
 
-Open VS Code's Extensions view (`Ctrl+Shift+X` / `Cmd+Shift+X`) and install:
+These extensions give you inline test-running buttons, spell-checked YAML,
+and Excel previews — without them the project still works, but day-to-day
+editing is much harder.
 
-| Extension | Id | Why you need it |
-|---|---|---|
-| Playwright Test for VSCode | `ms-playwright.playwright` | Run/debug individual tests from the editor gutter, pick locators visually |
-| ESLint | `dbaeumer.vscode-eslint` | Surfaces lint errors inline (matches `npm run lint` / the pre-commit hook) |
-| Prettier - Code formatter | `esbenp.prettier-vscode` | Auto-formats on save, matching this repo's `prettier` config |
-| YAML | `redhat.vscode-yaml` | Syntax highlighting/validation for the YAML test data under `src/testdata/yaml/` |
-| Excel Viewer | `grapecity.gc-excelviewer` | Preview/edit `.xlsx` test data (`src/testdata/excel/`) without leaving VS Code |
-
-Or install all of them from a terminal in one go:
+**Easiest way — one command, installs all 5 at once:**
 
 ```bash
 code --install-extension ms-playwright.playwright
@@ -418,44 +473,113 @@ code --install-extension redhat.vscode-yaml
 code --install-extension grapecity.gc-excelviewer
 ```
 
-### 7.4 Clone the repository
+Run each line one at a time (or paste all 5 — they run one after another).
+Each should print `Installing extensions...` then
+`Extension '...' was successfully installed.`
+
+**What each one does:**
+
+| Extension | Id | Why you need it |
+|---|---|---|
+| Playwright Test for VSCode | `ms-playwright.playwright` | Run/debug individual tests from the editor gutter, pick locators visually |
+| ESLint | `dbaeumer.vscode-eslint` | Surfaces lint errors inline (matches `npm run lint` / the pre-commit hook) |
+| Prettier - Code formatter | `esbenp.prettier-vscode` | Auto-formats on save, matching this repo's `prettier` config |
+| YAML | `redhat.vscode-yaml` | Syntax highlighting/validation for the YAML test data under `src/testdata/yaml/` |
+| Excel Viewer | `grapecity.gc-excelviewer` | Preview/edit `.xlsx` test data (`src/testdata/excel/`) without leaving VS Code |
+
+**Confirm it worked:**
 
 ```bash
-git clone https://github.com/testhub-sa/testhub-salesforce-automation-accelerator.git
-cd testhub-salesforce-automation-accelerator
-code .
+code --list-extensions
 ```
 
-### 7.5 Install dependencies
+✅ You should see all 5 ids listed:
+`ms-playwright.playwright`, `dbaeumer.vscode-eslint`,
+`esbenp.prettier-vscode`, `redhat.vscode-yaml`, `grapecity.gc-excelviewer`.
+
+(Alternative, no terminal: open VS Code → Extensions view
+`Ctrl+Shift+X` / `Cmd+Shift+X` → search each name above → click **Install** →
+it should say "Installed" under the name.)
+
+### 7.5 Clone the repository
+
+"Cloning" means downloading a copy of the project's code and history onto
+your machine.
+
+1. Open a terminal.
+2. Pick (or create) a folder where your projects live, then move into it, e.g.:
+   ```bash
+   cd C:\Automation
+   ```
+3. Clone the repository:
+   ```bash
+   git clone https://github.com/testhub-sa/testhub-salesforce-automation-accelerator.git
+   ```
+4. Move into the new project folder it just created:
+   ```bash
+   cd testhub-salesforce-automation-accelerator
+   ```
+5. Open the whole folder in VS Code:
+   ```bash
+   code .
+   ```
+   (the `.` means "this folder" — don't leave it out)
+
+**Confirm it worked:** VS Code should open a window with a file tree on the
+left showing `src/`, `tests/`, `package.json`, `README.md`, etc. — the same
+list you see in [Section 2 — Project Structure](#2-project-structure).
+
+### 7.6 Install project dependencies
+
+From here on, run commands from VS Code's **built-in terminal** so you're
+always in the right folder: menu **Terminal → New Terminal** (or
+`` Ctrl+` ``).
+
+Run:
 
 ```bash
 npm run setup
-# = npm install && npx playwright install
 ```
 
-This installs:
-- every package in `package.json` (`@playwright/test`, `exceljs`, `js-yaml`,
-  `winston`, `ortoni-report`, ESLint/Prettier, ...) via `npm install`
-- the Chromium, Firefox, and WebKit browser binaries Playwright drives, via
-  `npx playwright install`
+This is shorthand for two things happening automatically, one after the
+other:
+```bash
+npm install              # downloads every package the project needs (Playwright, exceljs, js-yaml, winston, ortoni-report, ESLint, Prettier, ...)
+npx playwright install   # downloads the Chromium, Firefox, and WebKit browsers Playwright drives
+```
 
-On a fresh Linux machine (including most CI runners) missing OS-level
-browser dependencies, also run:
+This step takes a few minutes and prints a lot of text — that's normal. Let
+it finish completely (you'll get your command prompt `$`/`>` back).
+
+**Confirm it worked:**
+- A new `node_modules` folder now exists in the project (you'll see it appear
+  in VS Code's file tree on the left).
+- Run:
+  ```bash
+  npx playwright --version
+  ```
+  ✅ Should print something like `Version 1.4x.x` — if instead you get an
+  error, re-run `npm run setup` and read the error text near the top of the
+  output (it usually names the missing/failing package).
+
+On a fresh **Linux** machine (including most CI runners) that's missing
+OS-level browser dependencies, also run:
 
 ```bash
 npx playwright install-deps
 ```
 
-### 7.6 Set up environment variables
+### 7.7 Set up environment variables
 
 Tests never hardcode secrets — every credential and environment-specific URL
 is read from `process.env`, populated from a `.env.<env>` file at runtime
-(`playwright.config.ts` loads whichever one matches the active `ENV`).
+(`playwright.config.ts` loads whichever one matches the active `ENV`). You'll
+need at least one of these files before you can run a real test.
 
-**1. Copy the template** for each environment you'll run against — at minimum `.env.dev`:
+**1. Copy the template** — at minimum, create `.env.dev`:
 
 ```bash
-# Windows
+# Windows (PowerShell)
 Copy-Item .env.example .env.dev
 # macOS/Linux
 cp .env.example .env.dev
@@ -463,10 +587,12 @@ cp .env.example .env.dev
 # repeat for .env.qa / .env.uat / .env.preprod as needed
 ```
 
-These `.env.*` files are gitignored (except the `.env.example` template) —
-never commit real credentials.
+**Confirm it worked:** a new file named `.env.dev` appears in the project
+root (VS Code's file tree). These `.env.*` files are gitignored (except the
+`.env.example` template) — **never commit real credentials.**
 
-**2. Fill in the values.** Every variable referenced by the framework:
+**2. Open `.env.dev` in VS Code** and fill in the real values (ask whoever
+owns the Salesforce org/CI credentials for these if you don't have them):
 
 | Variable | Used for | Required? |
 |---|---|---|
@@ -477,15 +603,16 @@ never commit real credentials.
 | `MANAGER_USERNAME` / `MANAGER_PASSWORD` | `manager` persona credentials | Yes, if any test logs in as `manager` |
 | `READONLY_USERNAME` / `READONLY_PASSWORD` | `readonly` persona credentials | Yes, if any test logs in as `readonly` |
 
-Adding a new persona/role is a **data change, not a code change**: add its
-`${VAR}` placeholders to `src/testdata/yaml/credentials.yaml` and the matching
-real values to your `.env.<env>` file(s).
+Save the file (`Ctrl+S` / `Cmd+S`) when done.
 
-**3. Select the active environment.** The `ENV` variable (`dev` / `qa` / `uat`
-/ `preprod`) picks which `.env.<ENV>` file gets loaded — you don't set this by
-hand day to day, the `npm run test:<env>*` scripts set it for you via
-`cross-env`. Set it manually only if you're calling `npx playwright test`
-directly:
+Adding a new persona/role later is a **data change, not a code change**: add
+its `${VAR}` placeholders to `src/testdata/yaml/credentials.yaml` and the
+matching real values to your `.env.<env>` file(s).
+
+**3. (Optional) Select the active environment by hand.** Day to day you don't
+need to do this — the `npm run test:<env>*` scripts (step 7.9) set `ENV` for
+you automatically. Only set it manually if you're calling
+`npx playwright test` directly instead of one of those scripts:
 
 ```bash
 # Windows PowerShell
@@ -494,16 +621,28 @@ $env:ENV = "qa"; npx playwright test
 ENV=qa npx playwright test
 ```
 
-### 7.7 Verify the installation
+### 7.8 Verify the whole installation with one real test
+
+This is the final check that every step above worked together.
 
 ```bash
 npm run test:dev:headed -- --grep "TC_SF_Login_001"
 ```
 
-A visible Chromium window should open, log into the `BASE_URL` org, and the
-test should pass. If it doesn't, check [Section 8 — Common Issues](#8-common-issues).
+✅ **Expected result:** a visible Chromium browser window opens, navigates to
+the `BASE_URL` org, logs in, and the terminal reports the test as **passed**
+(e.g. `1 passed`).
 
-### 7.8 Running tests
+❌ If it doesn't — don't guess, check [Section 8 — Common Issues](#8-common-issues)
+first; it lists the exact error messages you're likely to hit and the fix for
+each.
+
+---
+
+You're fully set up once step 7.8 passes. Everything below is day-to-day
+usage, not one-time setup.
+
+### 7.9 Running tests day to day
 
 ```bash
 npm run test:dev            # full suite, dev
@@ -520,7 +659,7 @@ npm run report               # open last HTML report
 npm run report:ortoni:dev    # open last Ortoni report for dev
 ```
 
-### 7.9 Tag-based selection
+### 7.10 Tag-based selection
 
 ```bash
 npm run test:tags -- --env dev --include smoke
