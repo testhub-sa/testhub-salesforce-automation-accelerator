@@ -4,7 +4,11 @@ import { createLogger } from '../../utils/Logger';
 
 /** Sandboxes typically need https://test.salesforce.com — set SF_LOGIN_URL to override. */
 const SF_LOGIN_URL = process.env['SF_LOGIN_URL'] ?? 'https://login.salesforce.com';
-const POST_LOGIN_URL_PATTERN = /\.salesforce\.com|\.force\.com/;
+// Salesforce lands Setup on *.my.salesforce-setup.com, which the old pattern
+// (/\.salesforce\.com|\.force\.com/) does not match — the hyphen breaks it. It
+// only ever passed by racing an intermediate redirect, so the check was flaky
+// rather than working.
+const POST_LOGIN_URL_PATTERN = /\.salesforce\.com|\.salesforce-setup\.com|\.force\.com/;
 
 /**
  * Locators for the Salesforce classic login page (login.salesforce.com).
@@ -65,8 +69,37 @@ export class LoginPage extends BasePage {
     await test.step(`Login as "${username}"`, async () => {
       this.logger.info(`Logging in as: ${username}`);
       await this.enterUsername(username);
+
+      // Salesforce now serves an IDENTITY-FIRST login: the username page has no
+      // password field at all, and the password step only renders after the
+      // username is submitted. Filling both up front times out on #password.
+      // Legacy single-page orgs still work — the extra submit is skipped when
+      // the field is already there.
+      const passwordVisible = await this.page
+        .locator(this.loc.passwordInput)
+        .isVisible()
+        .catch(() => false);
+      if (!passwordVisible) {
+        await this.clickLogin();
+        await this.waitForVisible(this.loc.passwordInput);
+      }
+
       await this.enterPassword(password);
       await this.clickLogin();
+
+      // First login into a fresh org redirects through contentDoor to
+      // "Register Your Mobile Phone" before the app. An instant isVisible()
+      // check loses that race — the prompt has not rendered yet — so wait for
+      // it properly and treat "never appeared" as the normal case.
+      // "Remind Me Later" over "I Don't Want to Register My Phone" on purpose:
+      // a test should not permanently alter the user's security preferences.
+      const remindLater = this.page.getByText('Remind Me Later', { exact: false });
+      try {
+        await remindLater.click({ timeout: 20_000 });
+        this.logger.info('Dismissed the mobile-phone registration prompt');
+      } catch {
+        // Prompt not shown — already dismissed, or an org that never asks.
+      }
     });
   }
 
