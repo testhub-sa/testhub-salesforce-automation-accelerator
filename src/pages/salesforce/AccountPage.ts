@@ -19,6 +19,15 @@ export class AccountPage extends SFReusablePage {
     this.logger.info(`Navigate to Account → ${accountId}`);
     await this.page.goto(url);
     await this.waitForLoad();
+
+    // Lightning opens an Account on the RELATED tab by default. The field
+    // values this page reads are rendered on DETAILS, so without activating it
+    // every getFieldValue times out against a tab that does not contain them.
+    const details = this.page.getByRole('tab', { name: 'Details', exact: true });
+    if (await details.isVisible({ timeout: 15_000 }).catch(() => false)) {
+      await details.click();
+      this.logger.info('Activated the Details tab');
+    }
   }
 
   // ─── Typed field reads ────────────────────────────────────────────────────────

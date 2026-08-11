@@ -23,7 +23,10 @@ export const SFReusablePageLocators = {
   listTitle: '.slds-page-header__title',
 
   // ─── Record detail ──────────────────────────────────────────────────────────
-  pageTitle: 'h1.slds-page-header__title',
+  // Current Lightning renders the record title in the <records-entity-label>
+  // web component. There is no h1.slds-page-header__title on a record page —
+  // the only h1 in the document is the app name in the context bar.
+  pageTitle: 'records-entity-label',
   editButton: 'button[name="Edit"]',
   saveButton: 'button[name="SaveEdit"]',
   cancelButton: 'button[name="CancelEdit"]',
