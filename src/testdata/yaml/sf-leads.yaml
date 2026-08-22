@@ -1,0 +1,30 @@
+# Lead creation test data — keyed by exact Playwright test title (testInfo.title)
+# Every field under `lead:` is filled into the New Lead modal.
+# Status is a required picklist — set it to a value that exists in your org's
+# Lead Status picklist (e.g. "Open - Not Contacted").
+
+TC_SF_Lead_001 - Create new lead with multiple fields:
+  lead:
+    FirstName: Jane
+    LastName: Smith
+    Company: Acme Corp
+    Email: jane.smith@example.com
+    Phone: "+1 415 555 0199"
+    Status: Open - Not Contacted
+    LeadSource: Web
+    Industry: Technology
+    Title: Marketing Manager
+
+# Same data as TC_SF_Lead_001 — used by the keyword-driven version of the same
+# scenario (tests/salesforce/createlead.keywords.spec.ts).
+TC_SF_Lead_001_KW - Create new lead with multiple fields (keyword-driven):
+  lead:
+    FirstName: Jane
+    LastName: Smith
+    Company: Acme Corp
+    Email: jane.smith@example.com
+    Phone: "+1 415 555 0199"
+    Status: Open - Not Contacted
+    LeadSource: Web
+    Industry: Technology
+    Title: Marketing Manager

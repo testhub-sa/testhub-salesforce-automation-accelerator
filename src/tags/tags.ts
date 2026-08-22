@@ -14,6 +14,7 @@ export const Tags = {
   LOGIN:      '@login',
   ACCOUNT:    '@account',
   CONTACT:    '@contact',
+  LEAD:       '@lead',
   DATA:       '@data',
   FLAKY:      '@flaky',
   /** e.g. Tags.persona('manager') → '@persona-manager' */

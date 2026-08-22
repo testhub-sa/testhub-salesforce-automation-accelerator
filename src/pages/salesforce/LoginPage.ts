@@ -1,6 +1,7 @@
 import { Page, test } from '@playwright/test';
 import { BasePage } from '../BasePage';
 import { createLogger } from '../../utils/Logger';
+import { getCurrentPage } from '../../keywords/context';
 
 /** Sandboxes typically need https://test.salesforce.com — set SF_LOGIN_URL to override. */
 const SF_LOGIN_URL = process.env['SF_LOGIN_URL'] ?? 'https://login.salesforce.com';
@@ -20,7 +21,7 @@ export const LoginPageLocators = {
 
 /**
  * Post-login home-shell locators used only to confirm a successful login.
- * Kept local to avoid depending on SFReusablePage (which itself delegates
+ * Kept local to avoid depending on SFReusableActions (which itself delegates
  * back to LoginPage for the login action).
  */
 const POST_LOGIN_LOCATORS = {
@@ -60,11 +61,24 @@ export class LoginPage extends BasePage {
 
   /**
    * Composite action — fills credentials and submits the login form.
+   *
+   * Some orgs' My Domain login page (identity-first / "username first"
+   * authentication) shows only the username field and a Next/Log In button;
+   * the password field only appears after that first submit. Others show
+   * both fields together on one screen. Handle both without assuming which:
+   * submit the username first, and only click again if the password field
+   * wasn't already on the page.
    */
   async login(username: string, password: string): Promise<void> {
     await test.step(`Login as "${username}"`, async () => {
       this.logger.info(`Logging in as: ${username}`);
       await this.enterUsername(username);
+
+      if (!(await this.isVisible(this.loc.passwordInput))) {
+        await this.clickLogin();
+        await this.waitForVisible(this.loc.passwordInput);
+      }
+
       await this.enterPassword(password);
       await this.clickLogin();
     });
@@ -102,3 +116,34 @@ export class LoginPage extends BasePage {
     await this.verifyText(this.homeLoc.userNavLabel, firstName, { timeout: 45_000 });
   }
 }
+
+/**
+ * Keyword functions for `LoginPage`'s own actions — the login-screen-specific
+ * steps that don't belong on `SFReusableActions` (see `loginToSalesforce` in
+ * `src/keywords/genericKeywords.ts` for the composite that already navigates
+ * + logs in + verifies in one call).
+ *
+ * Not meant to be imported from this file directly in a spec — import the
+ * `keywords` namespace from `src/keywords/index.ts` instead (which re-exports
+ * these), paired with `test` from `src/keywords/fixtures` (not
+ * `@playwright/test`) so the current page is wired automatically before each test:
+ *
+ *   import { test } from '../../src/keywords/fixtures';
+ *   import * as keywords from '../../src/keywords';
+ *
+ *   await keywords.navigateToLogin();
+ *   await keywords.login(username, password);
+ *   await keywords.verifyLoginSuccess();
+ */
+function instance(): LoginPage {
+  return new LoginPage(getCurrentPage());
+}
+
+export const navigateToLogin = () => instance().navigate();
+export const enterUsername = (username: string) => instance().enterUsername(username);
+export const enterPassword = (password: string) => instance().enterPassword(password);
+export const clickLogin = () => instance().clickLogin();
+export const login = (username: string, password: string) => instance().login(username, password);
+export const verifyLoginSuccess = () => instance().verifyLoginSuccess();
+export const verifyLoginError = (expectedText: string) => instance().verifyErrorMessage(expectedText);
+export const verifyLoggedInUser = (firstName: string) => instance().verifyLoggedInUser(firstName);

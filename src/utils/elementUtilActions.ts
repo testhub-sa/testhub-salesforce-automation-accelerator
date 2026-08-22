@@ -1,4 +1,4 @@
-import { expect, Locator, Page, test } from '@playwright/test';
+import { expect, FrameLocator, Locator, Page, test } from '@playwright/test';
 import * as path from 'path';
 import { IBasePage, ActionOptions, TypeOptions, WaitOptions } from '../interfaces/IBasePage';
 import { ILogger } from '../interfaces/ILogger';
@@ -21,9 +21,11 @@ const REDACTED = '••••••••';
  * than generic element operations.
  */
 export abstract class ElementUtilActions implements IBasePage {
-  protected readonly page: Page;
+  protected page: Page;
   protected readonly logger: ILogger;
   private readonly retryHandler: IRetryHandler;
+  /** Set by `selectFrame`/cleared by `unselectFrame`; scopes string locators to an iframe when present. */
+  private currentFrame: FrameLocator | null = null;
 
   constructor(
     page: Page,
@@ -38,7 +40,8 @@ export abstract class ElementUtilActions implements IBasePage {
   // ─── Helpers ────────────────────────────────────────────────────────────────
 
   private resolve(locator: string | Locator): Locator {
-    return typeof locator === 'string' ? this.page.locator(locator) : locator;
+    if (typeof locator !== 'string') return locator;
+    return this.currentFrame ? this.currentFrame.locator(locator) : this.page.locator(locator);
   }
 
   private label(locator: string | Locator): string {
@@ -172,6 +175,49 @@ export abstract class ElementUtilActions implements IBasePage {
     this.logger.debug(`selectDropdownByIndex done → ${target}`);
   }
 
+  /** Checks a checkbox. No-op if it is already checked (idempotent, like Robot Framework's `Select Checkbox`). */
+  async selectCheckbox(locator: string | Locator, options?: ActionOptions): Promise<void> {
+    const { timeout = DEFAULT_TIMEOUT } = options ?? {};
+    const target = this.label(locator);
+    this.logger.info(`selectCheckbox → ${target}`);
+
+    const el = this.resolve(locator);
+    await el.waitFor({ state: 'visible', timeout });
+    await el.check({ timeout });
+
+    this.logger.debug(`selectCheckbox done → ${target}`);
+  }
+
+  /** Unchecks a checkbox. No-op if it is already unchecked (idempotent, like Robot Framework's `Unselect Checkbox`). */
+  async unselectCheckbox(locator: string | Locator, options?: ActionOptions): Promise<void> {
+    const { timeout = DEFAULT_TIMEOUT } = options ?? {};
+    const target = this.label(locator);
+    this.logger.info(`unselectCheckbox → ${target}`);
+
+    const el = this.resolve(locator);
+    await el.waitFor({ state: 'visible', timeout });
+    await el.uncheck({ timeout });
+
+    this.logger.debug(`unselectCheckbox done → ${target}`);
+  }
+
+  /**
+   * Selects a radio button. No-op if already selected. There is no `unselectRadioButton`
+   * counterpart — as in a real browser, a radio button is deselected only by selecting
+   * another button in the same group (mirrors Robot Framework, which has no such keyword either).
+   */
+  async selectRadioButton(locator: string | Locator, options?: ActionOptions): Promise<void> {
+    const { timeout = DEFAULT_TIMEOUT } = options ?? {};
+    const target = this.label(locator);
+    this.logger.info(`selectRadioButton → ${target}`);
+
+    const el = this.resolve(locator);
+    await el.waitFor({ state: 'visible', timeout });
+    await el.check({ timeout });
+
+    this.logger.debug(`selectRadioButton done → ${target}`);
+  }
+
   async scrollIntoViewIfNeeded(locator: string | Locator, options?: WaitOptions): Promise<void> {
     const { timeout = DEFAULT_TIMEOUT } = options ?? {};
     const target = this.label(locator);
@@ -215,6 +261,24 @@ export abstract class ElementUtilActions implements IBasePage {
     await spinner.waitFor({ state: 'hidden', timeout }).catch(() => {
       this.logger.warn(`waitForSpinnerHidden → spinner still visible after ${timeout}ms`);
     });
+  }
+
+  /** Robot Framework-style alias for `waitForVisible`. */
+  async waitUntilElementIsVisible(locator: string | Locator, options?: WaitOptions): Promise<void> {
+    return this.waitForVisible(locator, options);
+  }
+
+  /**
+   * Waits until the given text appears anywhere on the page (not scoped to one element) —
+   * Robot Framework's `Wait Until Page Contains`.
+   */
+  async waitUntilPageContains(text: string, options?: WaitOptions): Promise<void> {
+    const { timeout = DEFAULT_TIMEOUT } = options ?? {};
+    this.logger.info(`waitUntilPageContains → "${text}"`);
+
+    await this.page.getByText(text).first().waitFor({ state: 'attached', timeout });
+
+    this.logger.debug(`waitUntilPageContains done → "${text}" found on page`);
   }
 
   // ─── Reads ───────────────────────────────────────────────────────────────────
@@ -306,6 +370,16 @@ export abstract class ElementUtilActions implements IBasePage {
     this.logger.info(`verifyHidden passed → ${target}`);
   }
 
+  /** Robot Framework-style alias for `verifyVisible`. */
+  async elementShouldBeVisible(locator: string | Locator, options?: WaitOptions): Promise<void> {
+    return this.verifyVisible(locator, options);
+  }
+
+  /** Robot Framework-style alias for `verifyHidden`. */
+  async elementShouldNotBeVisible(locator: string | Locator, options?: WaitOptions): Promise<void> {
+    return this.verifyHidden(locator, options);
+  }
+
   /** Asserts that the element is enabled (not disabled). */
   async verifyEnabled(locator: string | Locator, options?: WaitOptions): Promise<void> {
     const { timeout = DEFAULT_TIMEOUT } = options ?? {};
@@ -374,6 +448,70 @@ export abstract class ElementUtilActions implements IBasePage {
     await expect(this.page).toHaveURL(expected, { timeout });
 
     this.logger.info('verifyURL passed');
+  }
+
+  // ─── Frames & Windows ────────────────────────────────────────────────────────
+
+  /**
+   * Switches the "current" browser tab that subsequent actions operate on, mirroring
+   * Robot Framework's `Switch Window`. Accepts a 0-based tab index, `"NEW"` for the
+   * most recently opened tab (the default), or a substring matched against each open
+   * tab's title/URL.
+   */
+  async switchWindow(target: number | string = 'NEW'): Promise<void> {
+    this.logger.info(`switchWindow → target: "${target}"`);
+    const pages = this.page.context().pages();
+
+    let matched: Page | undefined;
+    if (target === 'NEW') {
+      matched = pages[pages.length - 1];
+    } else if (typeof target === 'number') {
+      matched = pages[target];
+    } else {
+      for (const candidate of pages) {
+        const [title, url] = [await candidate.title().catch(() => ''), candidate.url()];
+        if (title.includes(target) || url.includes(target)) {
+          matched = candidate;
+          break;
+        }
+      }
+    }
+
+    if (!matched) {
+      throw new Error(`switchWindow → no open window/tab matched target: "${target}"`);
+    }
+
+    await matched.bringToFront();
+    this.page = matched;
+
+    this.logger.debug(`switchWindow done → now on "${matched.url()}"`);
+  }
+
+  /**
+   * Scopes all subsequent string locators to the given iframe, mirroring Robot
+   * Framework's `Select Frame`. Pass an iframe selector string, or a `Locator`
+   * already pointing at the `<iframe>`/`<frame>` element. Call `unselectFrame`
+   * to return to the main page content.
+   */
+  async selectFrame(locator: string | Locator, options?: WaitOptions): Promise<void> {
+    const { timeout = DEFAULT_TIMEOUT } = options ?? {};
+    const target = this.label(locator);
+    this.logger.info(`selectFrame → ${target}`);
+
+    if (typeof locator === 'string') {
+      this.currentFrame = this.page.frameLocator(locator);
+    } else {
+      await locator.waitFor({ state: 'attached', timeout });
+      this.currentFrame = locator.contentFrame();
+    }
+
+    this.logger.debug(`selectFrame done → ${target}`);
+  }
+
+  /** Clears any frame selected via `selectFrame`, returning subsequent locators to the main page content. */
+  unselectFrame(): void {
+    this.logger.info('unselectFrame → back to main page content');
+    this.currentFrame = null;
   }
 
   // ─── Utilities ───────────────────────────────────────────────────────────────

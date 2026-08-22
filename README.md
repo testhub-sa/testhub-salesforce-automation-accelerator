@@ -10,7 +10,7 @@ Automated UI testing for Salesforce (Lightning Experience).
 2. [Project Structure](#2-project-structure)
 3. [`src/` Folder Guide — What Each File Does, What You Can Touch](#3-src-folder-guide--what-each-file-does-what-you-can-touch)
 4. [Test Data Files](#4-test-data-files)
-5. [Demo Walkthrough — Login → Account → Contact](#5-demo-walkthrough--login--account--contact)
+5. [Demo Walkthrough — Login → Lead](#5-demo-walkthrough--login--lead)
 6. [Writing a New Test — Step by Step](#6-writing-a-new-test--step-by-step)
 7. [Installation Guide](#7-installation-guide)
 8. [Common Issues](#8-common-issues)
@@ -23,7 +23,7 @@ Automated UI testing for Salesforce (Lightning Experience).
 |---|---|
 | Language | TypeScript |
 | Test runner / browser automation | [Playwright](https://playwright.dev) (`@playwright/test`) |
-| Browsers | Chromium only for Salesforce; Chromium + Firefox + WebKit for everything else |
+| Browsers | Chromium (`sf-chromium` project) — every current suite lives under `tests/salesforce/`. The `chromium`/`firefox`/`webkit` projects stay configured for any non-Salesforce module added under `tests/` later. |
 | Design pattern | Page Object Model |
 | Test data | YAML (`js-yaml`), Excel (`exceljs`), JSON |
 | Logging | Winston (`logs/combined.log`, `logs/error.log`) |
@@ -48,19 +48,18 @@ TestHub-UI-Automation-Framework/
 ├── scripts/
 │   └── run-tags.js                    # --include/--exclude tag runner
 ├── src/
-│   ├── components/salesforce/         # Reusable Lightning widget wrappers
 │   ├── config/                        # Environment resolution (ENV → dev/qa/uat/preprod)
 │   ├── fixtures/sfFixtures.ts         # Auto-login + page-object fixtures
 │   ├── helpers/ComparisonHelper.ts    # UI-vs-expected soft-assertion comparator
 │   ├── interfaces/                    # TypeScript contracts for every layer
-│   ├── pages/                         # Page objects (BasePage + salesforce/*)
+│   ├── pages/                         # Page objects (BasePage + salesforce/LoginPage.ts)
 │   ├── tags/tags.ts                   # Tag vocabulary
 │   ├── testdata/
 │   │   ├── excel/, json/, yaml/       # The actual test data files
 │   │   └── loaders/                   # Excel/JSON/YAML readers
-│   └── utils/                         # Logger, RetryHandler, locator/string helpers
+│   └── utils/                         # Logger, RetryHandler, locator/string helpers,
+│                                       # sfReusableActions.ts (SF actions + Lightning widget wrappers)
 ├── tests/
-│   ├── data/loaders.spec.ts           # Example: non-SF, data-loader smoke test
 │   └── salesforce/                    # All Salesforce test specs
 ├── .env.example                       # Copy to .env.<env>, gitignored once filled in
 ├── playwright.config.ts
@@ -79,33 +78,37 @@ TestHub-UI-Automation-Framework/
 |---|---|---|
 | `BasePage.ts` | Every page object's parent class. Defines every low-level action (`click`, `fill`, `type`), wait, and assertion (`verifyText`, `verifyVisible`, ...) plus `captureScreenshot` and `withRetry`. | **Do not touch.** Changing this changes behavior for every page object in the framework. |
 | `salesforce/LoginPage.ts` | Locators + actions for the Salesforce login form (`navigate`, `login`, `verifyLoginSuccess`, `verifyLoggedInUser`). | Do not touch unless the login page itself changed in Salesforce. |
-| `salesforce/SFReusablePage.ts` | Generic Lightning building block every object page extends: home shell/App Launcher navigation, list-view/record navigation, generic field read (`getFieldValue(s)`), Edit/Save/Cancel, save-toast verification, related tabs. | Do not touch — this is the reusable base every object page extends. |
-| `salesforce/AccountPage.ts` | Account-specific navigation + typed field getters, built entirely on top of `SFReusablePage`. | Edit only to add a new typed getter for Account. |
-| `salesforce/ContactPage.ts` | Contact-specific: opens the "New Contact" modal, fills any subset of Contact fields (including the `AccountId` lookup via `LightningLookup`), saves, and reads back the created record. **This is the template to copy** when adding a page for a new object (Opportunity, Lead, ...) — see [Section 6](#6-writing-a-new-test--step-by-step). | Edit only to add a new field/getter, or copy it as your starting point for a new object page. |
 
-### `src/components/salesforce/` — Lightning widget wrappers
+New object page objects (Account, Contact, Opportunity, ...) live under
+`salesforce/` too, one file per object, and extend `SFReusableActions` (see
+below) — see [Section 6](#6-writing-a-new-test--step-by-step) for the
+step-by-step to add one.
 
-Reusable interaction logic for Lightning Web Components that show up on many
-pages, so page objects don't reimplement the same widget handling repeatedly.
+### `src/utils/sfReusableActions.ts` — Salesforce reusable actions & Lightning widget wrappers
 
-| File | Wraps |
+The generic Lightning building block every object page extends, plus wrappers
+for individual Lightning Web Components — consolidated into one file so all
+reusable Salesforce action logic lives in one place.
+
+| Export | What it does |
 |---|---|
-| `LightningRecordForm.ts` | `lightning-output-field` / `lightning-input-field` (read/write any field by API name) |
-| `LightningCombobox.ts` | `lightning-combobox` dropdowns |
-| `LightningLookup.ts` | `lightning-lookup` relationship fields (e.g. Contact → Account) |
-| `LightningDataTable.ts` | `lightning-datatable` grids (handles virtualized scrolling) |
-| `LightningToast.ts` | Save/Delete success/error toast banner |
+| `SFReusableActions` | Home shell/App Launcher navigation, list-view/record navigation, generic field read (`getFieldValue(s)`), Edit/Save/Cancel, save-toast verification, related tabs. **Extend this** for every new object page. |
+| `LightningRecordForm` | Reads `lightning-output-field` / `lightning-input-field` (any field by API name) |
+| `LightningCombobox` | Interacts with `lightning-combobox` dropdowns |
+| `LightningLookup` | Interacts with `lightning-lookup` relationship fields (e.g. Contact → Account) |
+| `LightningDataTable` | Reads `lightning-datatable` grids (handles virtualized scrolling) |
+| `LightningToast` | Save/Delete success/error toast banner |
 
-**Can I touch these?** Not for existing ones. Add a **new** file here only when
-you meet a Lightning widget none of the above covers (e.g. a date picker or a
-modal) — follow the same constructor shape (`page`, optional container
-`Locator`).
+**Can I touch this?** Not the existing classes/methods. Add a **new** wrapper
+class in this file only when you meet a Lightning widget none of the above
+covers (e.g. a date picker or a modal) — follow the same constructor shape
+(`page`, optional container `Locator`).
 
 ### `src/fixtures/sfFixtures.ts`
 
 Extends Playwright's `test` with an auto-login fixture and ready-made
-page-object fixtures: `loginPage`, `recordPage`, `accountPage`, `contactPage`,
-`comparator`.
+page-object fixtures: `loginPage`, `recordPage`, `comparator` — plus one
+fixture per object page you register (see [Section 6](#6-writing-a-new-test--step-by-step)).
 
 - `sfPersona` — the role to log in as (`'admin'` by default). Override per test
   or per file with `test.use({ sfPersona: 'manager' })` — this is what makes
@@ -158,10 +161,13 @@ existing specs depend on the exact strings.
 
 TypeScript contracts (`IBasePage`, `ILogger`, `IDataLoader`, `yaml.types.ts`,
 ...), environment resolution (`environment.loader.ts`), and the Logger/
-RetryHandler/locator-helper implementations.
+RetryHandler/locator-helper implementations — plus `sfReusableActions.ts`,
+documented separately above since day-to-day work extends it for new object
+pages.
 
-**Do not touch.** These are the framework's internal wiring. A day-to-day
-tester never needs to open this folder.
+**Do not touch**, except `sfReusableActions.ts` as described above. Everything
+else here is the framework's internal wiring — a day-to-day tester never needs
+to open it.
 
 ### `playwright.config.ts` / `tsconfig.json`
 
@@ -199,12 +205,12 @@ new file when you're testing a new object or flow.
 
 ---
 
-## 5. Demo Walkthrough — Login → Account → Contact
+## 5. Demo Walkthrough — Login
 
 Use this section as the live-demo script — it follows one request end-to-end
-through every layer of the framework, in increasing order of complexity.
+through the framework's core layers.
 
-### 5.1 Login (`tests/salesforce/login.spec.ts`)
+### 5.1 Login (`tests/salesforce/login.yaml.spec.ts`)
 
 The simplest case — no fixtures, login is the thing under test:
 
@@ -216,52 +222,47 @@ test → LoginPage.navigate() → LoginPage.login(user, pass) → LoginPage.veri
   (`yamlReader.getCredentialByRole(role)`), which in turn pulls the real
   username/password out of `${ADMIN_USERNAME}`-style placeholders in
   `.env.<env>`.
-- `PERSONA_LOGIN_TESTS` in the spec drives the same login+verify flow once per
-  role — **adding a persona is a data change, not new test code.**
+- The roles to run come from a single `users.yaml` entry (`TC_Login_001`'s
+  comma-separated `role` field, e.g. `"Admin,Educator"`) — the login+verify
+  flow runs once per role in that list (clearing cookies between passes so
+  each starts a fresh session), so **adding a persona is a data change, not
+  new test code.** `login.excel.spec.ts` drives the same idea from an Excel
+  row instead of a YAML entry.
 
-### 5.2 Account (`tests/salesforce/account.spec.ts`)
+### 5.2 Lead — creating a record (`tests/salesforce/createlead.keywords.spec.ts`)
 
-Introduces `sfFixtures` — notice there's no explicit login call in the test body:
-
-```
-test({ accountPage, comparator }) →
-  (auto) _autoLogin logs in as sfPersona            ← happens before the test body
-  accountPage.navigateById(accountId)               ← SFReusablePage navigation
-  accountPage.getFieldValues([...])                 ← LightningRecordForm reads lightning-output-field
-  comparator.compare(field, actual, expected) × N    ← soft assertions, one failure list at the end
-```
-
-- Expected data (`accountId` + field values) comes from `sf-accounts.yaml`,
-  keyed by the test title.
-- `AccountPage` itself is tiny — almost everything it needs (navigation, field
-  reads, save-toast) is inherited from `SFReusablePage`.
-
-### 5.3 Contact — creating a record (`tests/salesforce/contact.spec.ts`)
-
-The most complete example — same shape as Account, but **writing** instead of
-just reading, and it's the reference for adding your own object:
+Introduces the [keyword-driven layer](../src/keywords/README.md) — the whole
+flow reads as plain-English keyword calls instead of page-object method
+chains, and **writes** a record instead of just reading one:
 
 ```
-test({ contactPage, comparator }) →
-  (auto) _autoLogin logs in as sfPersona
-  contactPage.createContact(contact)                ← composite action, wrapped in test.step:
-    ├─ openNewContactForm()                          navigate to list view, click "New", wait for modal
-    ├─ fillContactForm(contact)                       loops the field map, calls setFieldValue()
-    │                                                  (inherited fill-by-API-name on lightning-input-field)
-    │                                                  + LightningLookup.search() for the AccountId lookup
-    └─ saveNewContact()                                click Save, wait for modal to close + record to load
-  contactPage.verifySaveToast()                       LightningToast success check
-  contactPage.getFieldValues(Object.keys(contact))    read back what was actually saved
-  comparator.compare(...) × N                         confirm saved values match the input
+keywords.navigateToLogin() → keywords.login(user, pass) → keywords.verifyLoginSuccess()
+keywords.createLead(lead)                           ← composite keyword, wraps LeadPage.createLead in test.step:
+  ├─ openNewLeadForm()                                navigate to list view, click "New", wait for modal
+  ├─ fillLeadForm(lead)                                loops the field map, calls setFieldValue()
+  │                                                     (inherited fill-by-API-name on lightning-input-field)
+  │                                                     + LightningCombobox.select() for the Status picklist
+  └─ saveNewLead()                                      click Save, wait for modal to close + record to load
+keywords.verifyLeadSaved()                           LightningToast success check (inherited from SFReusableActions)
+keywords.logout()
 ```
 
-- The contact fields to create (`FirstName`, `LastName`, `Email`, `Phone`,
-  `MailingCity`, ...) come entirely from `sf-contacts.yaml` — add a field to
-  the YAML and it's filled automatically, no code change needed.
-- This test demonstrates every reusable layer at once: fixture-driven login,
-  a thin page object built on `SFReusablePage`, a Lightning component wrapper
-  (`LightningLookup`) for a non-trivial widget, and YAML-driven data — the
-  same shape to reuse for Opportunity, Lead, or any other object.
+- The lead fields to create (`FirstName`, `LastName`, `Company`, `Status`,
+  ...) come entirely from `sf-leads.yaml` — add a field to the YAML and it's
+  filled automatically, no code change needed.
+- `LeadPage` itself is thin — home shell navigation, generic field read/write,
+  Edit/Save/Cancel, and save-toast verification are all inherited from
+  `SFReusableActions` ([Section 3](#3-src-folder-guide--what-each-file-does-what-you-can-touch)).
+  It only adds what's Lead-specific: the "New Lead" modal locators and the
+  `Status` picklist, filled via `LightningCombobox` since it isn't a plain
+  text field.
+- Each `keywords.xxx(...)` call is just a named reference to that exact same
+  `LeadPage`/`LoginPage` method — see
+  [`src/keywords/README.md`](../src/keywords/README.md) for how the layer
+  re-exports them.
+- This is the reference example for adding your own object — see
+  [Section 6](#6-writing-a-new-test--step-by-step) for the general
+  step-by-step, using `LeadPage.ts` as the template to copy.
 
 ---
 
@@ -270,26 +271,24 @@ test({ contactPage, comparator }) →
 Follow this order every time you get a new test case:
 
 **1. Name the test case.**
-Decide the exact title, e.g. `TC_SF_Contact_002 - Create contact linked to an existing account`.
+Decide the exact title, e.g. `TC_SF_Opportunity_001 - Verify Opportunity UI fields match expected data`.
 This string will be reused as-is for the data-file key — write it down once, copy it everywhere.
 
 **2. Check if a page object already exists** for the screen (`src/pages/salesforce/`).
-Most Salesforce record pages are already covered generically by `SFReusablePage` — you likely only need a thin subclass, not a new framework layer.
+Most Salesforce record pages are already covered generically by `SFReusableActions` — you likely only need a thin subclass, not a new framework layer.
 
 - Exists → skip to step 4.
 - Doesn't exist → step 3.
 
-**3. Create a new page object** (only if step 2 came up empty). Copy
-`ContactPage.ts` as the template — it shows both the read path (typed getters,
-inherited from `SFReusablePage`) and the write path (opening a "New" modal,
-filling fields, saving):
+**3. Create a new page object** (only if step 2 came up empty), extending
+`SFReusableActions` from `src/utils/sfReusableActions.ts`:
 
 ```typescript
 // src/pages/salesforce/OpportunityPage.ts
 import { Page } from '@playwright/test';
-import { SFReusablePage } from './SFReusablePage';
+import { SFReusableActions } from '../../utils/sfReusableActions';
 
-export class OpportunityPage extends SFReusablePage {
+export class OpportunityPage extends SFReusableActions {
   constructor(page: Page) {
     super(page, 'SF:OpportunityPage');
   }
@@ -302,18 +301,21 @@ export class OpportunityPage extends SFReusablePage {
 }
 ```
 
-No CSS locators needed for standard fields — `SFReusablePage`'s generic field
-reader/writer handles any field by its Salesforce API name. Only add a
-locator when the page has non-standard UI (e.g. a custom button or modal, as
-`ContactPage` does for its "New" button).
+No CSS locators needed for standard fields — `SFReusableActions`'s generic
+field reader/writer handles any field by its Salesforce API name. Only add a
+locator when the page has non-standard UI (e.g. a custom button or modal). If
+the page also needs to write a lookup/combobox/datatable field, compose the
+matching wrapper from `sfReusableActions.ts` (e.g.
+`new LightningLookup(this.page, this.page.locator(...))`) the same way you'd
+add any other field-specific method.
 
 **4. Register a fixture** in `sfFixtures.ts` (e.g. `opportunityPage`) if this
 page object will be reused across multiple spec files — copy the
-`contactPage` entry.
+`recordPage` entry's shape.
 
 **5. Add the test data** — a new key in an existing YAML/Excel/JSON file, or a new file if it's a new object/flow (see [Section 4](#4-test-data-files)). Key = the exact title from step 1.
 
-**6. Write the spec file** under `tests/salesforce/` (new file, or a new `test()` in an existing one). Import `test`/`expect` from `sfFixtures` (for auto-login) unless you're testing login itself — model it after `contact.spec.ts`:
+**6. Write the spec file** under `tests/salesforce/` (new file, or a new `test()` in an existing one). Import `test`/`expect` from `sfFixtures` (for auto-login) unless you're testing login itself:
 
 ```typescript
 import { test } from '../../src/fixtures/sfFixtures';
@@ -357,7 +359,8 @@ loop-and-`test.step`-per-role shape from `tests/salesforce/login.yaml.spec.ts`
 or `login.excel.spec.ts` rather than writing role-handling logic from scratch.
 
 ### What you will (almost) never need to do
-- Edit `BasePage.ts`, any file in `src/interfaces/`, `src/config/`, `src/utils/`, or the loaders in `src/testdata/loaders/`.
+- Edit `BasePage.ts`, any file in `src/interfaces/`, `src/config/`, or the loaders in `src/testdata/loaders/`.
+- Edit an existing class/method in `sfReusableActions.ts` — extend `SFReusableActions` from your own page object instead (step 3), or add a genuinely new Lightning widget wrapper class alongside the existing ones.
 - Edit an existing page object's locators — if a locator is wrong, that's a real bug fix, not part of writing a new test.
 - Touch `playwright.config.ts`.
 
@@ -675,7 +678,7 @@ npm run test:tags -- --env qa  --include regression,contact --exclude flaky
 | `SF_USERNAME`/credential env var errors | Fill in the missing variable in `.env.<env>` |
 | `No credentials for role X in credentials.yaml` | Add the role with `dev`/`qa`/`uat`/`preprod` blocks to `credentials.yaml` |
 | `element not found` on a Lightning field | Field API name doesn't match Salesforce — check **Setup → Object Manager → [Object] → Fields & Relationships** |
-| `New Contact` modal doesn't open / "New" button not found | The `newButton` locator in `ContactPageLocators` is a best-effort selector — inspect your org's list-view "New" button and adjust it if your Lightning theme/layout differs |
+| A "New" record modal doesn't open / "New" button not found | Locators you add in your own page object are best-effort selectors — inspect your org's list-view "New" button and adjust the locator if your Lightning theme/layout differs |
 | `Key "..." not found in <file>` | Test title and data-file key don't match exactly — copy `testInfo.title` from the report and paste it as the key |
 | `Unsupported ENV "prod"` | Only `dev`/`qa`/`uat`/`preprod` are valid — set `ENV` accordingly |
 | Passes locally, fails in CI | CI's IP isn't Trusted in Salesforce, triggering MFA — add it under **Setup → Security → Network Access**, or disable MFA for the CI test user |

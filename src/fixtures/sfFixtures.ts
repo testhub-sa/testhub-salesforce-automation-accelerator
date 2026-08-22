@@ -1,10 +1,9 @@
 import { test as base, expect } from '@playwright/test';
-import { LoginPage }      from '../pages/salesforce/LoginPage';
-import { SFReusablePage } from '../pages/salesforce/SFReusablePage';
-import { AccountPage }    from '../pages/salesforce/AccountPage';
-import { ContactPage }    from '../pages/salesforce/ContactPage';
-import { ComparisonHelper } from '../helpers/ComparisonHelper';
-import { yamlReader }     from '../testdata/loaders/YamlReader';
+import { LoginPage }         from '../pages/salesforce/LoginPage';
+import { SFReusableActions } from '../utils/sfReusableActions';
+import { LeadPage }          from '../pages/salesforce/LeadPage';
+import { ComparisonHelper }  from '../helpers/ComparisonHelper';
+import { yamlReader }        from '../testdata/loaders/YamlReader';
 
 /** All fixture types injected into SF tests. */
 type SfFixtures = {
@@ -12,9 +11,8 @@ type SfFixtures = {
   sfPersona:   string;
   _autoLogin:  void;
   loginPage:   LoginPage;
-  recordPage:  SFReusablePage;
-  accountPage: AccountPage;
-  contactPage: ContactPage;
+  recordPage:  SFReusableActions;
+  leadPage:    LeadPage;
   comparator:  ComparisonHelper;
 };
 
@@ -24,7 +22,7 @@ type SfFixtures = {
  * Usage:
  *   import { test, expect } from '../../src/fixtures/sfFixtures';
  *
- *   test('verify account', async ({ accountPage, comparator }) => { ... });
+ *   test('verify record', async ({ recordPage, comparator }) => { ... });
  *
  *   // Run the same test as a different persona (role from credentials.yaml):
  *   test.use({ sfPersona: 'manager' });
@@ -47,15 +45,11 @@ export const test = base.extend<SfFixtures>({
   },
 
   recordPage: async ({ page }, use) => {
-    await use(new SFReusablePage(page));
+    await use(new SFReusableActions(page));
   },
 
-  accountPage: async ({ page }, use) => {
-    await use(new AccountPage(page));
-  },
-
-  contactPage: async ({ page }, use) => {
-    await use(new ContactPage(page));
+  leadPage: async ({ page }, use) => {
+    await use(new LeadPage(page));
   },
 
   comparator: async ({}, use) => {

@@ -19,6 +19,10 @@ on:
         description: 'Optional tag filter, e.g. "smoke" or "regression,login" (blank = run everything)'
         required: false
         default: ''
+      testFile:
+        description: 'Optional specific spec file (or glob) to run, e.g. tests/salesforce/login.yaml.spec.ts (blank = run everything matched by tags/all)'
+        required: false
+        default: ''
 
   # Automatic run on push to main — always uses dev
   push:
@@ -60,7 +64,14 @@ jobs:
       - name: Install npm dependencies
         run: npm ci
 
-      # ── 4. Install only Chromium (SF tests use Chromium only) ─────────────────
+      # ── 4. Install browsers ────────────────────────────────────────────────────
+      # Only Chromium right now — every module currently under tests/ is
+      # Salesforce (sf-chromium project, Chromium-only). playwright.config.ts's
+      # chromium/firefox/webkit projects run any *non*-Salesforce module
+      # discovered under tests/ (see its module-discovery comment) — there is
+      # none today, but if one is added later, extend this line back to
+      # `npx playwright install chromium firefox webkit --with-deps` or those
+      # projects will fail outright on this workflow's default (untagged) run.
       - name: Install Playwright browsers
         run: npx playwright install chromium --with-deps
 
@@ -102,17 +113,26 @@ jobs:
       - name: Create runtime directories
         run: mkdir -p screenshots logs
 
-      # ── 7. Run all tests ──────────────────────────────────────────────────────
+      # ── 7. Run tests ───────────────────────────────────────────────────────────
       # IMPORTANT — MFA note:
       # sfFixtures' `_autoLogin` auto-fixture logs in via the UI at the start of
       # every Salesforce test (no saved session / storageState is used).
       # In CI this will FAIL if Salesforce prompts for MFA verification.
       # Before running in CI, disable MFA for the test user:
       #   Salesforce Setup → Users → [test user] → uncheck "MFA for UI Logins"
+      #
+      # `tags` and `testFile` combine — e.g. tags=smoke + testFile=tests/salesforce/login.yaml.spec.ts
+      # runs only @smoke-tagged tests inside that one file. Either, both, or
+      # neither may be set; with neither set, the full suite runs.
       - name: Run Playwright tests
+        env:
+          TAGS:      ${{ github.event.inputs.tags }}
+          TEST_FILE: ${{ github.event.inputs.testFile }}
         run: |
-          if [ -n "${{ github.event.inputs.tags }}" ]; then
-            node scripts/run-tags.js --env "$ENV" --include "${{ github.event.inputs.tags }}"
+          if [ -n "$TAGS" ]; then
+            node scripts/run-tags.js --env "$ENV" --include "$TAGS" -- ${TEST_FILE}
+          elif [ -n "$TEST_FILE" ]; then
+            npx playwright test "$TEST_FILE"
           else
             npx playwright test
           fi

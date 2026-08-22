@@ -1,6 +1,7 @@
 import { Page, test } from '@playwright/test';
 import { BasePage } from '../BasePage';
 import { createLogger } from '../../utils/Logger';
+import { getCurrentPage } from '../../keywords/context';
 
 const DEMO_BASE_URL = process.env['DEMO_BASE_URL'] ?? 'https://the-internet.herokuapp.com';
 const DEMO_USERNAME = process.env['DEMO_USERNAME'] ?? 'tomsmith';
@@ -86,3 +87,32 @@ export class DemoLoginPage extends BasePage {
     });
   }
 }
+
+/**
+ * Keyword functions for `DemoLoginPage`'s own actions.
+ *
+ * Not meant to be imported from this file directly in a spec — import the
+ * `keywords` namespace from `src/keywords/index.ts` instead (which re-exports
+ * these), paired with `test` from `src/keywords/fixtures` (not
+ * `@playwright/test`) so the current page is wired automatically before each test:
+ *
+ *   import { test } from '../../src/keywords/fixtures';
+ *   import * as keywords from '../../src/keywords';
+ *
+ *   await keywords.navigateToDemoLogin();
+ *   await keywords.demoLogin(username, password);
+ *   await keywords.verifyDemoLoginSuccess();
+ */
+function instance(): DemoLoginPage {
+  return new DemoLoginPage(getCurrentPage());
+}
+
+export const navigateToDemoLogin = () => instance().navigate();
+export const enterDemoUsername = (username: string) => instance().enterUsername(username);
+export const enterDemoPassword = (password: string) => instance().enterPassword(password);
+export const clickDemoLogin = () => instance().clickLogin();
+export const demoLogin = (username?: string, password?: string) => instance().login(username, password);
+export const demoLogout = () => instance().logout();
+export const verifyDemoLoginSuccess = () => instance().verifyLoginSuccess();
+export const verifyDemoLoginError = (expectedText: string) => instance().verifyLoginError(expectedText);
+export const verifyDemoLoggedOut = () => instance().verifyLoggedOut();
