@@ -1,10 +1,10 @@
-import { Page, test } from '@playwright/test';
+import { Page, test, expect } from '@playwright/test';
 import { BasePage } from '../BasePage';
 import { createLogger } from '../../utils/Logger';
 
 /** Sandboxes typically need https://test.salesforce.com — set SF_LOGIN_URL to override. */
 const SF_LOGIN_URL = process.env['SF_LOGIN_URL'] ?? 'https://login.salesforce.com';
-const POST_LOGIN_URL_PATTERN = /\.salesforce\.com|\.force\.com/;
+const POST_LOGIN_URL_PATTERN = /\.salesforce\.com|\.force\.com|\.salesforce-setup\.com/;
 
 /**
  * Locators for the Salesforce classic login page (login.salesforce.com).
@@ -65,8 +65,26 @@ export class LoginPage extends BasePage {
     await test.step(`Login as "${username}"`, async () => {
       this.logger.info(`Logging in as: ${username}`);
       await this.enterUsername(username);
+      // Identity-first login (My Domain / scratch / sandbox orgs) reveals the
+      // password field only after the username is submitted; classic single-page
+      // login shows both at once. Handle both: advance past the username step
+      // when the password field is not yet present.
+      const pwVisible = await this.page.locator(this.loc.passwordInput)
+        .isVisible().catch(() => false);
+      if (!pwVisible) {
+        await this.page.getByRole('button', { name: /log in|next|continue/i })
+          .first().click();
+        await this.page.locator(this.loc.passwordInput)
+          .waitFor({ state: 'visible', timeout: 30_000 });
+      }
       await this.enterPassword(password);
-      await this.clickLogin();
+      // On the identity-first password step the submit control may not be #Login.
+      if (await this.page.locator(this.loc.loginButton).isVisible().catch(() => false)) {
+        await this.clickLogin();
+      } else {
+        await this.page.getByRole('button', { name: /log in|verify|continue/i })
+          .first().click();
+      }
     });
   }
 
@@ -80,6 +98,18 @@ export class LoginPage extends BasePage {
     await test.step('Verify login success', async () => {
       this.logger.info('Verifying successful Salesforce login');
       await this.page.waitForURL(POST_LOGIN_URL_PATTERN, { timeout: 45_000 });
+      // First-login identity interstitials on new/scratch orgs (e.g. "Register
+      // Your Mobile Phone") sit on a post-login URL but block the home. Dismiss
+      // any that appear, then wait for the Lightning shell.
+      // Let the post-login redirect chain (contentDoor -> identity -> home) land
+      // before deciding what page we're on.
+      await this.page.waitForLoadState('networkidle', { timeout: 20_000 }).catch(() => {});
+      const declinePhone = this.page.getByText(/Don.t Want to Register My Phone/i);
+      if (await declinePhone.first().isVisible().catch(() => false)) {
+        this.logger.info('Dismissing first-login "Register Your Mobile Phone" interstitial');
+        await declinePhone.first().click();
+        await this.page.waitForLoadState('networkidle', { timeout: 20_000 }).catch(() => {});
+      }
       await this.verifyVisible(this.homeLoc.appLauncherButton, { timeout: 45_000 });
       this.logger.info(`Login successful — current URL: ${this.page.url()}`);
     });
@@ -99,6 +129,11 @@ export class LoginPage extends BasePage {
    */
   async verifyLoggedInUser(firstName: string): Promise<void> {
     this.logger.info(`Verifying logged-in user: "${firstName}"`);
-    await this.verifyText(this.homeLoc.userNavLabel, firstName, { timeout: 45_000 });
+    // Lightning Experience does not expose the classic ".userNavLabel" element.
+    // The logged-in user's name is rendered in the global header ("Welcome,
+    // <name>" and the profile card), so confirm the first name is present on
+    // the authenticated shell.
+    await expect(this.page.getByText(new RegExp(`\\b${firstName}\\b`)).first())
+      .toBeVisible({ timeout: 45_000 });
   }
 }
